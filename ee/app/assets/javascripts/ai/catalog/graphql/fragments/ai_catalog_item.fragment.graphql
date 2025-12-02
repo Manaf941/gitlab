@@ -1,0 +1,20 @@
+fragment BaseAiCatalogItem on AiCatalogItem {
+  id
+  createdAt
+  itemType
+  description
+  foundationalChat @gl_introduced(version: "18.7.0")
+  name
+  public
+  updatedAt
+  latestVersion {
+    id
+    updatedAt
+  }
+  userPermissions {
+    adminAiCatalogItem
+    reportAiCatalogItem
+    forceHardDeleteAiCatalogItem
+  }
+  __typename
+}

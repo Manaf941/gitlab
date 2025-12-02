@@ -1,0 +1,6 @@
+mutation deleteAiCatalogFlow($id: AiCatalogItemID!, $forceHardDelete: Boolean = false) {
+  aiCatalogFlowDelete(input: { id: $id, forceHardDelete: $forceHardDelete }) {
+    errors
+    success
+  }
+}

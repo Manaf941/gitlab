@@ -1,0 +1,286 @@
+import Vue from 'vue';
+import VueApollo from 'vue-apollo';
+import { shallowMount } from '@vue/test-utils';
+import * as Sentry from '~/sentry/sentry_browser_wrapper';
+import createMockApollo from 'helpers/mock_apollo_helper';
+import waitForPromises from 'helpers/wait_for_promises';
+import { useMockInternalEventsTracking } from 'helpers/tracking_internal_events_helper';
+import ErrorsAlert from '~/vue_shared/components/errors_alert.vue';
+import AiCatalogFlowsShow from 'ee/ai/catalog/pages/ai_catalog_flows_show.vue';
+import AiCatalogItemActions from 'ee/ai/catalog/components/ai_catalog_item_actions.vue';
+import AiCatalogItemView from 'ee/ai/catalog/components/ai_catalog_item_view.vue';
+import { TRACK_EVENT_TYPE_FLOW, TRACK_EVENT_VIEW_AI_CATALOG_ITEM } from 'ee/ai/catalog/constants';
+import deleteAiCatalogFlowMutation from 'ee/ai/catalog/graphql/mutations/delete_ai_catalog_flow.mutation.graphql';
+import deleteAiCatalogThirdPartyFlowMutation from 'ee/ai/catalog/graphql/mutations/delete_ai_catalog_third_party_flow.mutation.graphql';
+import reportAiCatalogItemMutation from 'ee/ai/catalog/graphql/mutations/report_ai_catalog_item.mutation.graphql';
+import deleteAiCatalogItemConsumer from 'ee/ai/catalog/graphql/mutations/delete_ai_catalog_item_consumer.mutation.graphql';
+import {
+  mockCatalogFlowDeleteErrorResponse,
+  mockCatalogFlowDeleteResponse,
+  mockReportAiCatalogItemSuccessMutation,
+  mockReportAiCatalogItemErrorMutation,
+  mockFlow,
+  mockThirdPartyFlow,
+  mockAiCatalogItemConsumerDeleteResponse,
+  mockAiCatalogItemConsumerDeleteErrorResponse,
+  mockFlowConfigurationForProject,
+} from '../mock_data';
+
+jest.mock('~/sentry/sentry_browser_wrapper');
+
+Vue.use(VueApollo);
+
+describe('AiCatalogFlowsShow', () => {
+  let wrapper;
+  let mockApollo;
+
+  const defaultProps = {
+    aiCatalogFlow: { ...mockFlow, configurationForProject: mockFlowConfigurationForProject },
+  };
+
+  const reportAiCatalogItemMutationHandler = jest
+    .fn()
+    .mockResolvedValue(mockReportAiCatalogItemSuccessMutation);
+  const deleteFlowMutationHandler = jest.fn().mockResolvedValue(mockCatalogFlowDeleteResponse);
+  const deleteThirdPartyFlowMutationHandler = jest.fn();
+  const deleteItemConsumerMutationHandler = jest
+    .fn()
+    .mockResolvedValue(mockAiCatalogItemConsumerDeleteResponse);
+
+  const routeParams = { id: '1' };
+  const mockToast = {
+    show: jest.fn(),
+  };
+  const { bindInternalEventDocument } = useMockInternalEventsTracking();
+
+  const createComponent = ({ props = {} } = {}) => {
+    mockApollo = createMockApollo([
+      [deleteAiCatalogFlowMutation, deleteFlowMutationHandler],
+      [deleteAiCatalogThirdPartyFlowMutation, deleteThirdPartyFlowMutationHandler],
+      [reportAiCatalogItemMutation, reportAiCatalogItemMutationHandler],
+      [deleteAiCatalogItemConsumer, deleteItemConsumerMutationHandler],
+    ]);
+
+    wrapper = shallowMount(AiCatalogFlowsShow, {
+      apolloProvider: mockApollo,
+      propsData: {
+        ...defaultProps,
+        ...props,
+      },
+      provide: {
+        isGlobal: false,
+        projectId: '1',
+      },
+      mocks: {
+        $route: {
+          params: routeParams,
+        },
+        $toast: mockToast,
+      },
+    });
+  };
+
+  const findErrorsAlert = () => wrapper.findComponent(ErrorsAlert);
+  const findItemActions = () => wrapper.findComponent(AiCatalogItemActions);
+  const findItemView = () => wrapper.findComponent(AiCatalogItemView);
+
+  beforeEach(() => {
+    createComponent();
+  });
+
+  it('renders item actions', () => {
+    expect(findItemActions().props('item')).toEqual({
+      ...mockFlow,
+      configurationForProject: mockFlowConfigurationForProject,
+    });
+  });
+
+  it('renders item view', () => {
+    expect(findItemView().props('item')).toEqual({
+      ...mockFlow,
+      configurationForProject: mockFlowConfigurationForProject,
+    });
+  });
+
+  describe('tracking events', () => {
+    it(`tracks ${TRACK_EVENT_VIEW_AI_CATALOG_ITEM} event on mount`, () => {
+      const { trackEventSpy } = bindInternalEventDocument(wrapper.element);
+      expect(trackEventSpy).toHaveBeenCalledWith(
+        TRACK_EVENT_VIEW_AI_CATALOG_ITEM,
+        { label: TRACK_EVENT_TYPE_FLOW },
+        undefined,
+      );
+    });
+  });
+
+  describe('on deleting a flow', () => {
+    const forceHardDelete = false;
+    const deleteFlow = () => findItemActions().props('deleteFn')(forceHardDelete);
+
+    it('calls delete mutation for flow', () => {
+      deleteFlow();
+
+      expect(deleteThirdPartyFlowMutationHandler).not.toHaveBeenCalled();
+      expect(deleteFlowMutationHandler).toHaveBeenCalledWith({ id: mockFlow.id, forceHardDelete });
+    });
+
+    describe('when flow type is third-party flow', () => {
+      beforeEach(() => {
+        createComponent({
+          props: {
+            aiCatalogFlow: mockThirdPartyFlow,
+          },
+        });
+      });
+
+      it('calls delete mutation for third-party flow', () => {
+        deleteFlow();
+
+        expect(deleteFlowMutationHandler).not.toHaveBeenCalled();
+        expect(deleteThirdPartyFlowMutationHandler).toHaveBeenCalledWith({
+          id: mockThirdPartyFlow.id,
+          forceHardDelete,
+        });
+      });
+    });
+
+    describe('when request succeeds', () => {
+      it('shows a toast message', async () => {
+        deleteFlow();
+        await waitForPromises();
+
+        expect(mockToast.show).toHaveBeenCalledWith('Flow deleted.');
+      });
+    });
+
+    describe('when request succeeds but returns errors', () => {
+      it('shows alert with error', async () => {
+        deleteFlowMutationHandler.mockResolvedValue(mockCatalogFlowDeleteErrorResponse);
+
+        deleteFlow();
+
+        await waitForPromises();
+        expect(findErrorsAlert().props('errors')).toEqual([
+          'Failed to delete flow. You do not have permission to delete this AI flow.',
+        ]);
+      });
+    });
+
+    describe('when request fails', () => {
+      it('shows alert with error and captures exception', async () => {
+        deleteFlowMutationHandler.mockRejectedValue(new Error('Request failed'));
+
+        deleteFlow();
+
+        await waitForPromises();
+        expect(findErrorsAlert().props('errors')).toEqual([
+          'Failed to delete flow. Error: Request failed',
+        ]);
+        expect(Sentry.captureException).toHaveBeenCalledWith(expect.any(Error));
+      });
+    });
+  });
+
+  describe('on disabling a flow', () => {
+    const disableFlow = () => findItemActions().props('disableFn')();
+
+    it('calls disable mutation for flow', () => {
+      disableFlow();
+
+      expect(deleteItemConsumerMutationHandler).toHaveBeenCalledWith({
+        id: mockFlowConfigurationForProject.id,
+      });
+    });
+
+    describe('when request succeeds', () => {
+      it('shows toast', async () => {
+        disableFlow();
+        await waitForPromises();
+
+        expect(mockToast.show).toHaveBeenCalledWith('Flow disabled in this project.');
+      });
+    });
+
+    describe('when request succeeds but returns errors', () => {
+      it('shows error alert', async () => {
+        deleteItemConsumerMutationHandler.mockResolvedValue(
+          mockAiCatalogItemConsumerDeleteErrorResponse,
+        );
+        disableFlow();
+        await waitForPromises();
+
+        expect(findErrorsAlert().props('errors')).toEqual([
+          'Failed to disable flow. You do not have permission to disable this item.',
+        ]);
+      });
+    });
+
+    describe('when request fails', () => {
+      it('shows error alert and captures exception', async () => {
+        deleteItemConsumerMutationHandler.mockRejectedValue(new Error('custom error'));
+        disableFlow();
+        await waitForPromises();
+
+        expect(findErrorsAlert().props('errors')).toEqual([
+          'Failed to disable flow. Error: custom error',
+        ]);
+        expect(Sentry.captureException).toHaveBeenCalledWith(expect.any(Error));
+      });
+    });
+  });
+
+  describe('when reporting the flow', () => {
+    const input = {
+      reason: 'SPAM',
+      body: 'This is a test report',
+    };
+
+    const reportFlow = () => findItemActions().vm.$emit('report-item', input);
+
+    it('sends a report request', () => {
+      reportFlow();
+
+      expect(reportAiCatalogItemMutationHandler).toHaveBeenCalledTimes(1);
+      expect(reportAiCatalogItemMutationHandler).toHaveBeenCalledWith({
+        input: {
+          id: mockFlow.id,
+          ...input,
+        },
+      });
+    });
+
+    describe('when request succeeds', () => {
+      it('shows toast', async () => {
+        reportFlow();
+        await waitForPromises();
+
+        expect(mockToast.show).toHaveBeenCalledWith('Report submitted successfully.');
+      });
+    });
+
+    describe('when request succeeds but returns errors', () => {
+      it('shows error alert', async () => {
+        reportAiCatalogItemMutationHandler.mockResolvedValue(mockReportAiCatalogItemErrorMutation);
+        reportFlow();
+        await waitForPromises();
+
+        expect(findErrorsAlert().props('errors')).toEqual([
+          "The resource that you are attempting to access does not exist or you don't have permission to perform this action",
+        ]);
+      });
+    });
+
+    describe('when request fails', () => {
+      it('shows error alert and captures exception', async () => {
+        reportAiCatalogItemMutationHandler.mockRejectedValue(new Error('custom error'));
+        reportFlow();
+        await waitForPromises();
+
+        expect(findErrorsAlert().props('errors')).toEqual([
+          'Failed to report flow. Error: custom error',
+        ]);
+        expect(Sentry.captureException).toHaveBeenCalledWith(expect.any(Error));
+      });
+    });
+  });
+});

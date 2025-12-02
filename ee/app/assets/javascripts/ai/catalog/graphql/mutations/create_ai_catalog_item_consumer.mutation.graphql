@@ -1,0 +1,16 @@
+mutation createAiCatalogItemConsumer($input: AiCatalogItemConsumerCreateInput!) {
+  aiCatalogItemConsumerCreate(input: $input) {
+    errors
+    itemConsumer {
+      id
+      project {
+        id
+        name
+      }
+      group {
+        id
+        name
+      }
+    }
+  }
+}

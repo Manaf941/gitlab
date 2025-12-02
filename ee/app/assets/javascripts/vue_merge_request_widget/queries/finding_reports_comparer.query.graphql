@@ -1,0 +1,33 @@
+fragment FindingFields on ComparedSecurityReportFinding {
+  title
+  uuid
+  severity
+  state
+  foundByPipelineIid
+  aiResolutionEnabled
+}
+
+query FindingReportsComparer(
+  $fullPath: ID!
+  $iid: String!
+  $reportType: ComparableSecurityReportType!
+  $scanMode: ScanModeEnum
+) {
+  project(fullPath: $fullPath) {
+    id
+    mergeRequest(iid: $iid) {
+      id
+      findingReportsComparer(reportType: $reportType, scanMode: $scanMode) {
+        status
+        report {
+          added {
+            ...FindingFields
+          }
+          fixed {
+            ...FindingFields
+          }
+        }
+      }
+    }
+  }
+}

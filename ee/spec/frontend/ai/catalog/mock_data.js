@@ -1,0 +1,714 @@
+const TYPENAME_AI_CATALOG_ITEM = 'AiCatalogItem';
+export const TYPENAME_AI_CATALOG_ITEM_CONNECTION = 'AiCatalogItemConnection';
+const TYPENAME_AI_CATALOG_ITEM_CONSUMER = 'AiCatalogItemConsumer';
+const TYPENAME_AI_CATALOG_ITEM_CONSUMER_DELETE = 'AiCatalogItemConsumerDeletePayload';
+const TYPENAME_AI_CATALOG_ITEM_CONSUMER_CONNECTION = 'AiCatalogItemConsumerConnection';
+const TYPENAME_AI_CATALOG_AGENT_CREATE = 'AiCatalogAgentCreatePayload';
+const TYPENAME_AI_CATALOG_AGENT_UPDATE = 'AiCatalogAgentUpdatePayload';
+const TYPENAME_AI_CATALOG_AGENT_DELETE = 'AiCatalogAgentDeletePayload';
+const TYPENAME_AI_CATALOG_AGENT_VERSION = 'AiCatalogAgentVersion';
+const TYPENAME_AI_CATALOG_AGENT_TOOLS_CONNECTION = 'AiCatalogBuiltInToolConnection';
+const TYPENAME_AI_CATALOG_FLOW_VERSION = 'AiCatalogFlowVersion';
+const TYPENAME_AI_CATALOG_FLOW_CREATE = 'AiCatalogFlowCreatePayload';
+const TYPENAME_AI_CATALOG_FLOW_UPDATE = 'AiCatalogFlowUpdatePayload';
+const TYPENAME_AI_CATALOG_FLOW_DELETE = 'AiCatalogFlowDeletePayload';
+const TYPENAME_AI_CATALOG_THIRD_PARTY_FLOW_VERSION = 'AiCatalogThirdPartyFlowVersion';
+const TYPENAME_AI_FLOW_TRIGGER = 'AiFlowTriggerType';
+const TYPENAME_GROUP = 'Group';
+const TYPENAME_GROUP_PERMISSIONS = 'GroupPermissions';
+export const TYPENAME_PROJECT = 'Project';
+const TYPENAME_PROJECT_PERMISSIONS = 'ProjectPermissions';
+const TYPENAME_PROJECTS_CONNECTION = 'ProjectsConnection';
+const TYPENAME_AI_CATALOG_ITEM_REPORT = 'AiCatalogItemReportPayload';
+
+export const mockBaseLatestVersion = {
+  id: 'gid://gitlab/Ai::Catalog::ItemVersion/1',
+  updatedAt: '2025-08-21T14:30:00Z',
+};
+
+const mockProjectFactory = (overrides = {}) => ({
+  id: 'gid://gitlab/Project/1',
+  __typename: TYPENAME_PROJECT,
+  ...overrides,
+});
+
+const mockUserPermissionsFactory = (overrides = {}) => ({
+  adminAiCatalogItem: true,
+  reportAiCatalogItem: true,
+  forceHardDeleteAiCatalogItem: true,
+  ...overrides,
+});
+
+const mockUserPermissions = mockUserPermissionsFactory();
+
+export const mockProjectWithNamespace = mockProjectFactory({
+  nameWithNamespace: 'Group / Project 1',
+});
+
+export const mockProjectWithGroup = mockProjectFactory({
+  nameWithNamespace: 'Group / Project 1',
+  webUrl: 'https://gitlab.com/gitlab-org/test-project',
+  rootGroup: {
+    id: 'gid://gitlab/Group/1',
+    fullName: 'Group 1',
+    __typename: TYPENAME_GROUP,
+  },
+});
+
+export const mockPageInfo = {
+  hasNextPage: true,
+  hasPreviousPage: false,
+  startCursor: 'eyJpZCI6IjUxIn0',
+  endCursor: 'eyJpZCI6IjM1In0',
+  __typename: 'PageInfo',
+};
+
+export const mockProjects = [
+  mockProjectFactory({
+    id: 'gid://gitlab/Project/1',
+    name: 'Project 1',
+    nameWithNamespace: 'Group / Project 1',
+  }),
+  mockProjectFactory({
+    id: 'gid://gitlab/Project/2',
+    name: 'Project 2',
+    nameWithNamespace: 'Group / Project 2',
+  }),
+];
+
+export const mockProjectsResponse = {
+  data: {
+    projects: {
+      nodes: mockProjects,
+      pageInfo: mockPageInfo,
+      __typename: TYPENAME_PROJECTS_CONNECTION,
+    },
+  },
+};
+
+export const mockEmptyProjectsResponse = {
+  data: {
+    projects: {
+      nodes: [],
+      pageInfo: {
+        hasNextPage: false,
+        hasPreviousPage: false,
+        startCursor: null,
+        endCursor: null,
+      },
+      __typename: TYPENAME_PROJECTS_CONNECTION,
+    },
+  },
+};
+
+export const mockToolsIds = [
+  'gid://gitlab/Ai::Catalog::BuiltInTool/1',
+  'gid://gitlab/Ai::Catalog::BuiltInTool/2',
+  'gid://gitlab/Ai::Catalog::BuiltInTool/3',
+];
+export const mockToolsTitles = ['Run Git Command', 'Gitlab Blob Search', 'Ci Linter'];
+
+const aiCatalogBuiltInToolsNodes = [
+  {
+    id: `gid://gitlab/Ai::Catalog::BuiltInTool/3`,
+    title: 'Ci Linter',
+  },
+  {
+    id: `gid://gitlab/Ai::Catalog::BuiltInTool/2`,
+    title: 'Gitlab Blob Search',
+  },
+  {
+    id: `gid://gitlab/Ai::Catalog::BuiltInTool/1`,
+    title: 'Run Git Command',
+  },
+];
+
+export const mockToolsQueryResponse = {
+  data: {
+    aiCatalogBuiltInTools: {
+      nodes: aiCatalogBuiltInToolsNodes,
+      __typename: TYPENAME_AI_CATALOG_AGENT_TOOLS_CONNECTION,
+    },
+  },
+};
+
+/* AGENTS */
+
+export const mockAgentVersions = {
+  nodes: [
+    {
+      id: 'gid://gitlab/Ai::Catalog::ItemVersion/20',
+      systemPrompt: 'sys',
+      tools: { nodes: [], __typename: TYPENAME_AI_CATALOG_AGENT_TOOLS_CONNECTION },
+      versionName: '1.0.0',
+      humanVersionName: 'v1.0.0',
+      __typename: TYPENAME_AI_CATALOG_AGENT_VERSION,
+    },
+  ],
+  __typename: 'AiCatalogItemVersionConnection',
+};
+
+export const mockItemTypeConfig = {
+  showRoute: 'show',
+  visibilityTooltip: {
+    Public: 'This item is publicly available.',
+    Private: 'This item is private.',
+  },
+};
+
+const mockAgentFactory = (overrides = {}) => ({
+  id: 'gid://gitlab/Ai::Catalog::Item/1',
+  name: 'Test AI Agent 1',
+  itemType: 'AGENT',
+  description: 'A helpful AI assistant for testing purposes',
+  createdAt: '2024-01-15T10:30:00Z',
+  public: true,
+  updatedAt: '2024-08-21T14:30:00Z',
+  latestVersion: mockBaseLatestVersion,
+  userPermissions: mockUserPermissions,
+  __typename: TYPENAME_AI_CATALOG_ITEM,
+  foundationalChat: false,
+  ...overrides,
+});
+
+export const mockAgentVersion = {
+  ...mockBaseLatestVersion,
+  humanVersionName: 'v1.0.0-draft',
+  versionName: '1.0.0',
+  __typename: TYPENAME_AI_CATALOG_AGENT_VERSION,
+  systemPrompt: 'The system prompt',
+  tools: {
+    nodes: [],
+    __typename: TYPENAME_AI_CATALOG_AGENT_TOOLS_CONNECTION,
+  },
+};
+
+export const mockToolsNodes = aiCatalogBuiltInToolsNodes;
+export const mockAgentPinnedVersion = {
+  ...mockBaseLatestVersion,
+  id: 'gid://gitlab/Ai::Catalog::ItemVersion/55',
+  humanVersionName: 'v0.9.0',
+  versionName: '0.9.0',
+  __typename: TYPENAME_AI_CATALOG_AGENT_VERSION,
+  systemPrompt: 'The system prompt pinned',
+  tools: {
+    nodes: aiCatalogBuiltInToolsNodes,
+    __typename: TYPENAME_AI_CATALOG_AGENT_TOOLS_CONNECTION,
+  },
+};
+
+export const mockBaseAgent = mockAgentFactory();
+
+export const mockAgent = mockAgentFactory({
+  project: mockProjectWithGroup,
+  latestVersion: mockAgentVersion,
+  versions: mockAgentVersions,
+});
+
+export const mockAgents = [
+  mockAgentFactory({
+    project: mockProjectWithNamespace,
+    versions: mockAgentVersions,
+  }),
+  mockAgentFactory({
+    id: 'gid://gitlab/Ai::Catalog::Item/2',
+    name: 'Test AI Agent 2',
+    description: 'Another AI assistant',
+    createdAt: '2024-02-10T14:20:00Z',
+    project: mockProjectWithNamespace,
+    versions: mockAgentVersions,
+  }),
+  mockAgentFactory({
+    id: 'gid://gitlab/Ai::Catalog::Item/3',
+    name: 'Test AI Agent 3',
+    description: 'Another AI assistant',
+    createdAt: '2024-02-10T14:20:00Z',
+    project: mockProjectWithNamespace,
+    versions: mockAgentVersions,
+    public: false,
+  }),
+];
+
+export const mockAgentsWithConfig = [
+  mockAgentFactory({
+    versions: mockAgentVersions,
+    project: mockProjectWithNamespace,
+    configurationForProject: {
+      id: 'gid://gitlab/Ai::Catalog::ItemConsumer/1',
+      enabled: true,
+      __typename: TYPENAME_AI_CATALOG_ITEM_CONSUMER,
+    },
+  }),
+  mockAgentFactory({
+    id: 'gid://gitlab/Ai::Catalog::Item/2',
+    name: 'Test AI Agent 2',
+    description: 'Another AI assistant',
+    createdAt: '2024-02-10T14:20:00Z',
+    versions: mockAgentVersions,
+    project: mockProjectWithNamespace,
+    configurationForProject: {
+      id: 'gid://gitlab/Ai::Catalog::ItemConsumer/2',
+      enabled: true,
+      __typename: TYPENAME_AI_CATALOG_ITEM_CONSUMER,
+    },
+  }),
+  mockAgentFactory({
+    id: 'gid://gitlab/Ai::Catalog::Item/3',
+    name: 'Test AI Agent 3',
+    description: 'Another AI assistant',
+    createdAt: '2024-02-10T14:20:00Z',
+    versions: mockAgentVersions,
+    project: mockProjectWithNamespace,
+    public: false,
+    configurationForProject: {
+      id: 'gid://gitlab/Ai::Catalog::ItemConsumer/3',
+      enabled: true,
+      __typename: TYPENAME_AI_CATALOG_ITEM_CONSUMER,
+    },
+  }),
+];
+
+export const mockCatalogItemsResponse = {
+  data: {
+    aiCatalogItems: {
+      nodes: mockAgents,
+      pageInfo: mockPageInfo,
+      __typename: TYPENAME_AI_CATALOG_ITEM_CONNECTION,
+    },
+  },
+};
+
+export const mockCatalogEmptyItemsResponse = {
+  data: {
+    aiCatalogItems: {
+      nodes: [],
+      pageInfo: mockPageInfo,
+      __typename: TYPENAME_AI_CATALOG_ITEM_CONNECTION,
+    },
+  },
+};
+
+export const mockAgentConfigurationForProject = {
+  id: 'gid://gitlab/Ai::Catalog::ItemConsumer/3',
+  enabled: true,
+  pinnedItemVersion: mockAgentPinnedVersion,
+  __typename: TYPENAME_AI_CATALOG_ITEM_CONSUMER,
+};
+
+export const mockAiCatalogAgentResponse = {
+  data: {
+    aiCatalogItem: {
+      ...mockAgent,
+      configurationForProject: mockAgentConfigurationForProject,
+    },
+  },
+};
+
+export const mockAgentVersionDataProp = {
+  systemPrompt: mockAgentPinnedVersion.systemPrompt,
+  tools: mockAgentPinnedVersion.tools.nodes,
+};
+
+export const mockAiCatalogAgentNullResponse = {
+  data: {
+    aiCatalogItem: null,
+  },
+};
+
+export const mockCatalogAgentDeleteResponse = {
+  data: {
+    aiCatalogAgentDelete: {
+      errors: [],
+      success: true,
+      __typename: TYPENAME_AI_CATALOG_AGENT_DELETE,
+    },
+  },
+};
+
+export const mockCatalogAgentDeleteErrorResponse = {
+  data: {
+    aiCatalogAgentDelete: {
+      errors: ['You do not have permission to delete this AI agent.'],
+      success: false,
+      __typename: TYPENAME_AI_CATALOG_AGENT_DELETE,
+    },
+  },
+};
+
+export const mockCreateAiCatalogAgentSuccessMutation = {
+  data: {
+    aiCatalogAgentCreate: {
+      errors: [],
+      item: mockBaseAgent,
+      __typename: TYPENAME_AI_CATALOG_AGENT_CREATE,
+    },
+  },
+};
+
+export const mockCreateAiCatalogAgentSuccessWithEnableFailureMutation = {
+  data: {
+    aiCatalogAgentCreate: {
+      errors: ['Could not enable'],
+      item: mockBaseAgent,
+      __typename: TYPENAME_AI_CATALOG_AGENT_CREATE,
+    },
+  },
+};
+
+export const mockCreateAiCatalogAgentErrorMutation = {
+  data: {
+    aiCatalogAgentCreate: {
+      errors: ['Some error'],
+      item: null,
+    },
+  },
+};
+
+export const mockUpdateAiCatalogAgentSuccessMutation = {
+  data: {
+    aiCatalogAgentUpdate: {
+      errors: [],
+      item: mockAgent,
+      __typename: TYPENAME_AI_CATALOG_AGENT_UPDATE,
+    },
+  },
+};
+
+export const mockUpdateAiCatalogAgentErrorMutation = {
+  data: {
+    aiCatalogAgentUpdate: {
+      errors: ['Some error'],
+      item: null,
+    },
+  },
+};
+
+/* FLOWS */
+
+export const mockFlowVersion = {
+  ...mockBaseLatestVersion,
+  humanVersionName: 'v1.0.0-draft',
+  versionName: '1.0.0',
+  definition: 'version: "v1"',
+  __typename: TYPENAME_AI_CATALOG_FLOW_VERSION,
+};
+
+const mockFlowFactory = (overrides = {}) => ({
+  id: 'gid://gitlab/Ai::Catalog::Item/4',
+  name: 'Test AI Flow 1',
+  itemType: 'FLOW',
+  description: 'A helpful AI flow for testing purposes',
+  createdAt: '2024-01-15T10:30:00Z',
+  public: true,
+  updatedAt: '2024-08-21T14:30:00Z',
+  foundationalChat: false,
+  latestVersion: mockBaseLatestVersion,
+  userPermissions: mockUserPermissions,
+  __typename: TYPENAME_AI_CATALOG_ITEM,
+  ...overrides,
+});
+
+export const mockFlow = mockFlowFactory({
+  project: mockProjectWithGroup,
+  latestVersion: mockFlowVersion,
+});
+
+export const mockBaseFlow = mockFlowFactory();
+
+export const mockFlows = [
+  mockFlowFactory({
+    project: mockProjectWithNamespace,
+  }),
+  mockFlowFactory({
+    id: 'gid://gitlab/Ai::Catalog::Item/5',
+    name: 'Test AI Flow 2',
+    description: 'Another AI flow',
+    createdAt: '2024-02-10T14:20:00Z',
+    project: mockProjectWithNamespace,
+  }),
+  mockFlowFactory({
+    id: 'gid://gitlab/Ai::Catalog::Item/6',
+    name: 'Test AI Flow 3',
+    description: 'Another AI flow',
+    createdAt: '2024-02-10T14:20:00Z',
+    project: mockProjectWithNamespace,
+  }),
+];
+
+export const mockFlowTrigger = {
+  id: 'gid://gitlab/Ai::FlowTrigger/73',
+  eventTypes: [0],
+  __typename: TYPENAME_AI_FLOW_TRIGGER,
+};
+
+export const mockFlowConfigurationForProject = {
+  id: 'gid://gitlab/Ai::Catalog::ItemConsumer/12',
+  enabled: true,
+  flowTrigger: mockFlowTrigger,
+  __typename: TYPENAME_AI_CATALOG_ITEM_CONSUMER,
+};
+
+export const mockCatalogFlowsResponse = {
+  data: {
+    aiCatalogItems: {
+      nodes: mockFlows,
+      pageInfo: mockPageInfo,
+      __typename: TYPENAME_AI_CATALOG_ITEM_CONNECTION,
+    },
+  },
+};
+
+export const mockCreateAiCatalogFlowSuccessMutation = {
+  data: {
+    aiCatalogFlowCreate: {
+      errors: [],
+      item: mockFlow,
+      __typename: TYPENAME_AI_CATALOG_FLOW_CREATE,
+    },
+  },
+};
+
+export const mockCreateAiCatalogFlowSuccessWithEnableFailureMutation = {
+  data: {
+    aiCatalogFlowCreate: {
+      errors: ['Could not enable'],
+      item: mockFlow,
+      __typename: TYPENAME_AI_CATALOG_FLOW_CREATE,
+    },
+  },
+};
+
+export const mockCreateAiCatalogFlowErrorMutation = {
+  data: {
+    aiCatalogFlowCreate: {
+      errors: ['Some error'],
+      item: null,
+    },
+  },
+};
+
+export const mockUpdateAiCatalogFlowSuccessMutation = {
+  data: {
+    aiCatalogFlowUpdate: {
+      errors: [],
+      item: mockFlow,
+      __typename: TYPENAME_AI_CATALOG_FLOW_UPDATE,
+    },
+  },
+};
+
+export const mockUpdateAiCatalogFlowErrorMutation = {
+  data: {
+    aiCatalogFlowUpdate: {
+      errors: ['Some error'],
+      item: null,
+    },
+  },
+};
+
+export const mockAiCatalogFlowResponse = {
+  data: {
+    aiCatalogItem: {
+      ...mockFlow,
+      configurationForProject: mockFlowConfigurationForProject,
+    },
+  },
+};
+
+export const mockAiCatalogFlowNullResponse = {
+  data: {
+    aiCatalogItem: null,
+  },
+};
+
+export const mockCatalogFlowDeleteResponse = {
+  data: {
+    aiCatalogFlowDelete: {
+      errors: [],
+      success: true,
+      __typename: TYPENAME_AI_CATALOG_FLOW_DELETE,
+    },
+  },
+};
+
+export const mockCatalogFlowDeleteErrorResponse = {
+  data: {
+    aiCatalogFlowDelete: {
+      errors: ['You do not have permission to delete this AI flow.'],
+      success: false,
+      __typename: TYPENAME_AI_CATALOG_FLOW_DELETE,
+    },
+  },
+};
+
+/* THIRD-PARTY FLOWS */
+
+export const mockThirdPartyFlowVersion = {
+  ...mockBaseLatestVersion,
+  humanVersionName: 'v1.0.0-draft',
+  versionName: '1.0.0',
+  definition: '---\\nimage: node:22\\ncommands:\\n- ls\\ninjectGatewayToken: true\\n',
+  __typename: TYPENAME_AI_CATALOG_THIRD_PARTY_FLOW_VERSION,
+};
+
+const mockThirdPartyFlowFactory = (overrides = {}) => ({
+  ...mockFlowFactory(overrides),
+  itemType: 'THIRD_PARTY_FLOW',
+});
+
+export const mockThirdPartyFlow = mockThirdPartyFlowFactory({
+  project: mockProjectWithNamespace,
+  latestVersion: mockThirdPartyFlowVersion,
+});
+
+/* ITEM CONSUMERS */
+
+export const mockBaseItemConsumer = {
+  id: 'gid://gitlab/Ai::Catalog::ItemConsumer/1',
+  __typename: TYPENAME_AI_CATALOG_ITEM_CONSUMER,
+};
+
+export const mockConfiguredAgentsResponse = {
+  data: {
+    aiCatalogConfiguredItems: {
+      nodes: [
+        {
+          ...mockBaseItemConsumer,
+          item: mockBaseAgent,
+        },
+      ],
+      pageInfo: mockPageInfo,
+      __typename: TYPENAME_AI_CATALOG_ITEM_CONSUMER_CONNECTION,
+    },
+  },
+};
+
+export const mockFlowItemConsumer = {
+  ...mockBaseItemConsumer,
+  item: mockBaseFlow,
+};
+
+export const mockConfiguredFlowsResponse = {
+  data: {
+    aiCatalogConfiguredItems: {
+      nodes: [
+        {
+          ...mockBaseItemConsumer,
+          item: mockBaseFlow,
+        },
+      ],
+      pageInfo: mockPageInfo,
+      __typename: TYPENAME_AI_CATALOG_ITEM_CONSUMER_CONNECTION,
+    },
+  },
+};
+
+export const mockConfiguredItemsEmptyResponse = {
+  data: {
+    aiCatalogConfiguredItems: {
+      nodes: [],
+      pageInfo: {
+        hasNextPage: false,
+        hasPreviousPage: false,
+        startCursor: null,
+        endCursor: null,
+      },
+      __typename: TYPENAME_AI_CATALOG_ITEM_CONSUMER_CONNECTION,
+    },
+  },
+};
+
+export const mockAiCatalogItemConsumerCreateSuccessProjectResponse = {
+  data: {
+    aiCatalogItemConsumerCreate: {
+      errors: [],
+      itemConsumer: {
+        id: 'gid://gitlab/Ai::Catalog::ItemConsumer/1',
+        project: {
+          id: 'gid://gitlab/Project/1',
+          name: 'Test',
+        },
+        group: {
+          id: 'gid://gitlab/Group/1',
+          name: 'Test',
+        },
+      },
+    },
+  },
+};
+
+export const mockAiCatalogItemConsumerCreateErrorResponse = {
+  data: {
+    aiCatalogItemConsumerCreate: {
+      errors: ['Item already configured.'],
+      itemConsumer: null,
+    },
+  },
+};
+
+export const mockAiCatalogItemConsumerDeleteResponse = {
+  data: {
+    aiCatalogItemConsumerDelete: {
+      errors: [],
+      success: true,
+      __typename: TYPENAME_AI_CATALOG_ITEM_CONSUMER_DELETE,
+    },
+  },
+};
+
+export const mockAiCatalogItemConsumerDeleteErrorResponse = {
+  data: {
+    aiCatalogItemConsumerDelete: {
+      errors: ['You do not have permission to disable this item.'],
+      success: false,
+      __typename: TYPENAME_AI_CATALOG_ITEM_CONSUMER_DELETE,
+    },
+  },
+};
+
+export const mockGroupUserPermissionsResponse = {
+  data: {
+    group: {
+      id: 'gid://gitlab/Group/2000',
+      userPermissions: {
+        adminAiCatalogItemConsumer: true,
+        __typename: TYPENAME_GROUP_PERMISSIONS,
+      },
+      __typename: TYPENAME_GROUP,
+    },
+  },
+};
+
+export const mockProjectUserPermissionsResponse = {
+  data: {
+    project: {
+      id: 'gid://gitlab/Project/1000000',
+      userPermissions: {
+        ...mockUserPermissions,
+        adminAiCatalogItemConsumer: true,
+        __typename: TYPENAME_PROJECT_PERMISSIONS,
+      },
+      __typename: TYPENAME_PROJECT,
+    },
+  },
+};
+
+export const mockReportAiCatalogItemSuccessMutation = {
+  data: {
+    aiCatalogItemReport: {
+      errors: [],
+      __typename: TYPENAME_AI_CATALOG_ITEM_REPORT,
+    },
+  },
+};
+
+export const mockReportAiCatalogItemErrorMutation = {
+  data: {
+    aiCatalogItemReport: {
+      errors: [
+        "The resource that you are attempting to access does not exist or you don't have permission to perform this action",
+      ],
+      __typename: TYPENAME_AI_CATALOG_ITEM_REPORT,
+    },
+  },
+};

@@ -1,0 +1,24 @@
+query getSubscriptionUsage($namespacePath: ID) {
+  subscriptionUsage(namespacePath: $namespacePath) {
+    enabled
+    isOutdatedClient
+    lastEventTransactionAt
+
+    startDate
+    endDate
+
+    purchaseCreditsPath
+    monthlyCommitment {
+      totalCredits
+      creditsUsed
+    }
+    monthlyWaiver {
+      totalCredits
+      creditsUsed
+    }
+    overage {
+      isAllowed
+      creditsUsed
+    }
+  }
+}

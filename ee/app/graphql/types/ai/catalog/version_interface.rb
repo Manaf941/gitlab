@@ -1,0 +1,44 @@
+# frozen_string_literal: true
+
+module Types
+  module Ai
+    module Catalog
+      module VersionInterface
+        include Types::BaseInterface
+
+        RESOLVE_TYPES = {
+          ::Ai::Catalog::Item::AGENT_TYPE => ::Types::Ai::Catalog::AgentVersionType,
+          ::Ai::Catalog::Item::FLOW_TYPE => ::Types::Ai::Catalog::FlowVersionType,
+          ::Ai::Catalog::Item::THIRD_PARTY_FLOW_TYPE => ::Types::Ai::Catalog::ThirdPartyFlowVersionType
+        }.freeze
+
+        graphql_name 'AiCatalogItemVersion'
+        description 'An AI catalog item version'
+
+        connection_type_class ::Types::CountableConnectionType
+
+        field :id, GraphQL::Types::ID, null: false, description: 'ID of the item version.'
+        field :updated_at, Types::TimeType, null: false, description: 'Timestamp of when the item version was updated.'
+        field :created_at, Types::TimeType, null: false, description: 'Timestamp of when the item version was created.'
+        field :released_at, Types::TimeType, null: true, method: :release_date,
+          description: 'Timestamp of when the item version was released.'
+        field :released, GraphQL::Types::Boolean, null: false, method: :released?,
+          description: 'Indicates the item version is released.'
+        field :human_version_name, GraphQL::Types::String, null: true, method: :human_version,
+          description: 'Human-friendly name of the item version. In the form v1.0.0-draft.'
+        field :version_name, GraphQL::Types::String, null: true, method: :version,
+          description: 'Version name of the item version.'
+
+        orphan_types ::Types::Ai::Catalog::AgentVersionType
+        orphan_types ::Types::Ai::Catalog::FlowVersionType
+        orphan_types ::Types::Ai::Catalog::ThirdPartyFlowVersionType
+
+        def self.resolve_type(version, _context)
+          item_type = version.item.item_type.to_sym
+
+          RESOLVE_TYPES[item_type] or raise "Unknown catalog item type: #{item_type}" # rubocop:disable Style/AndOr -- Syntax error when || is used
+        end
+      end
+    end
+  end
+end

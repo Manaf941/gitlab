@@ -1,0 +1,81 @@
+# frozen_string_literal: true
+
+module Vulnerabilities
+  class TriggerFalsePositiveDetectionWorkflowWorker
+    include ApplicationWorker
+
+    StartWorkflowServiceError = Class.new(StandardError)
+
+    feature_category :vulnerability_management
+    data_consistency :delayed
+    urgency :throttled
+    idempotent!
+    concurrency_limit -> { 100 }
+
+    def perform(vulnerability_id)
+      vulnerability = find_vulnerability(vulnerability_id)
+      return unless vulnerability
+
+      return unless ::Feature.enabled?(:enable_vulnerability_fp_detection, vulnerability.group)
+
+      result = trigger_workflow(vulnerability)
+
+      if result.success?
+        create_triggered_workflow_record(vulnerability, result)
+      else
+        handle_error(result, vulnerability)
+      end
+    rescue StandardError => error
+      log_and_raise_exception(error, vulnerability_id)
+    end
+
+    private
+
+    def find_vulnerability(vulnerability_id)
+      ::Vulnerability.find_by_id(vulnerability_id)
+    end
+
+    def trigger_workflow(vulnerability)
+      ::Ai::DuoWorkflows::CreateAndStartWorkflowService.new(
+        container: vulnerability.project,
+        current_user: vulnerability.author,
+        workflow_definition: ::Ai::DuoWorkflows::WorkflowDefinition['sast_fp_detection/v1'],
+        goal: vulnerability.id.to_s,
+        source_branch: vulnerability.project.default_branch
+      ).execute
+    end
+
+    def handle_error(result, vulnerability)
+      Gitlab::AppLogger.error(
+        message: 'Failed to call SAST workflow service for vulnerability',
+        vulnerability_id: vulnerability.id,
+        project_id: vulnerability.project.id,
+        error: result.message,
+        reason: result.reason
+      )
+
+      raise StartWorkflowServiceError, "Failed to call SAST workflow service for vulnerability #{result.message}"
+    end
+
+    def log_and_raise_exception(error, vulnerability_id)
+      Gitlab::ErrorTracking.log_and_raise_exception(
+        error,
+        vulnerability_id: vulnerability_id
+      )
+    end
+
+    def create_triggered_workflow_record(vulnerability, response)
+      ::Vulnerabilities::TriggeredWorkflow.create!(
+        vulnerability_occurrence_id: vulnerability.finding.id,
+        workflow_id: response.payload[:workflow_id],
+        workflow_name: :sast_fp_detection
+      )
+    rescue ActiveRecord::RecordInvalid => error
+      Gitlab::ErrorTracking.track_exception(
+        error,
+        vulnerability_id: vulnerability.id,
+        workflow_id: response.payload[:workflow_id]
+      )
+    end
+  end
+end

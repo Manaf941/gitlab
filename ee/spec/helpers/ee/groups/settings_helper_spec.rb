@@ -1,0 +1,349 @@
+# frozen_string_literal: true
+
+require 'spec_helper'
+
+RSpec.describe EE::Groups::SettingsHelper, feature_category: :groups_and_projects do
+  let(:namespace_settings) do
+    build(:namespace_settings, unique_project_download_limit: 1,
+      unique_project_download_limit_interval_in_seconds: 2,
+      unique_project_download_limit_allowlist: %w[username1 username2],
+      unique_project_download_limit_alertlist: [3, 4],
+      auto_ban_user_on_excessive_projects_download: true)
+  end
+
+  let(:ai_settings) do
+    build(:namespace_ai_settings, duo_workflow_mcp_enabled: true)
+  end
+
+  let(:group) { build(:group, namespace_settings: namespace_settings, ai_settings: ai_settings, id: 7) }
+  let(:current_user) { build(:user) }
+
+  before do
+    helper.instance_variable_set(:@group, group)
+    allow(helper).to receive(:current_user).and_return(current_user)
+    allow(helper).to receive(:instance_variable_get).with(:@current_user).and_return(current_user)
+    allow(::GitlabSubscriptions::AddOnPurchase)
+      .to receive_message_chain(:for_self_managed, :for_duo_pro_or_duo_enterprise, :active, :first)
+  end
+
+  describe '.unique_project_download_limit_settings_data', feature_category: :insider_threat do
+    subject { helper.unique_project_download_limit_settings_data }
+
+    it 'returns the expected data' do
+      is_expected.to eq({ group_full_path: group.full_path,
+                          max_number_of_repository_downloads: 1,
+                          max_number_of_repository_downloads_within_time_period: 2,
+                          git_rate_limit_users_allowlist: %w[username1 username2],
+                          git_rate_limit_users_alertlist: [3, 4],
+                          auto_ban_user_on_excessive_projects_download: 'true' })
+    end
+  end
+
+  describe '#group_ai_general_settings_helper_data' do
+    subject(:group_ai_general_settings_helper_data) { helper.group_ai_general_settings_helper_data }
+
+    before do
+      allow(helper).to receive(:group_ai_settings_helper_data).and_return({ base_data: 'data' })
+    end
+
+    it 'returns the expected data' do
+      expect(group_ai_general_settings_helper_data).to include(
+        on_general_settings_page: 'true',
+        redirect_path: edit_group_path(group),
+        base_data: 'data'
+      )
+    end
+  end
+
+  describe '#group_ai_configuration_settings_helper_data' do
+    subject(:group_ai_configuration_settings_helper_data) { helper.group_ai_configuration_settings_helper_data }
+
+    before do
+      allow(helper).to receive(:group_ai_settings_helper_data).and_return({ base_data: 'data' })
+    end
+
+    it 'returns the expected data' do
+      expect(group_ai_configuration_settings_helper_data).to include(
+        on_general_settings_page: 'false',
+        redirect_path: group_settings_gitlab_duo_path(group),
+        base_data: 'data'
+      )
+    end
+  end
+
+  describe 'group_ai_settings_helper_data' do
+    subject { helper.group_ai_settings_helper_data }
+
+    let(:add_on_purchase) { nil }
+    let(:root_ancestor) { group }
+
+    before do
+      allow(helper).to receive(:show_early_access_program_banner?).and_return(true)
+      allow(current_user).to receive(:can?).with(:admin_duo_workflow, group).and_return(true)
+      stub_saas_features(gitlab_com_subscriptions: true)
+    end
+
+    it 'returns the expected data' do
+      is_expected.to eq(
+        {
+          duo_availability_cascading_settings: "{\"locked_by_application_setting\":false,\"locked_by_ancestor\":false}",
+          duo_availability: group.namespace_settings.duo_availability.to_s,
+          duo_remote_flows_cascading_settings: "{\"locked_by_application_setting\":false,\"locked_by_ancestor\":false}",
+          duo_remote_flows_availability: group.namespace_settings.duo_remote_flows_availability.to_s,
+          duo_foundational_flows_cascading_settings:
+            "{\"locked_by_application_setting\":false,\"locked_by_ancestor\":false}",
+          duo_foundational_flows_availability: group.namespace_settings.duo_foundational_flows_availability.to_s,
+          duo_sast_fp_detection_cascading_settings: "{\"locked_by_application_setting\":false," \
+            "\"locked_by_ancestor\":false}",
+          duo_sast_fp_detection_availability: group.namespace_settings.duo_sast_fp_detection_availability.to_s,
+          duo_core_features_enabled: group.namespace_settings.duo_core_features_enabled.to_s,
+          are_duo_settings_locked: group.namespace_settings.duo_features_enabled_locked?.to_s,
+          experiment_features_enabled: group.namespace_settings.experiment_features_enabled.to_s,
+          prompt_cache_enabled: group.namespace_settings.model_prompt_cache_enabled.to_s,
+          are_experiment_settings_allowed: (group.experiment_settings_allowed? && gitlab_com_subscription?).to_s,
+          are_prompt_cache_settings_allowed: (group.prompt_cache_settings_allowed? && gitlab_com_subscription?).to_s,
+          show_early_access_banner: "true",
+          early_access_path: group_early_access_opt_in_path(group),
+          update_id: group.id,
+          duo_workflow_available: "true",
+          duo_workflow_mcp_enabled: "true",
+          foundational_agents_default_enabled: "true",
+          show_foundational_agents_availability: "true",
+          is_saas: 'true',
+          ai_settings_minimum_access_level_execute: group.ai_minimum_access_level_execute,
+          ai_settings_minimum_access_level_manage: group.ai_minimum_access_level_manage,
+          ai_settings_minimum_access_level_enable_on_projects: group.ai_minimum_access_level_enable_on_projects
+        }
+      )
+    end
+
+    context 'without an ai_settings' do
+      let(:group) { build(:group, namespace_settings: namespace_settings, id: 7) }
+
+      it 'returns the expected data' do
+        is_expected.to include(
+          is_saas: 'true',
+          duo_workflow_mcp_enabled: '',
+          foundational_agents_default_enabled: '',
+          ai_settings_minimum_access_level_execute: nil,
+          ai_settings_minimum_access_level_manage: nil,
+          ai_settings_minimum_access_level_enable_on_projects: nil
+        )
+      end
+    end
+
+    context 'when ai_settings minimum access levels have been set' do
+      let(:ai_settings) do
+        build(:namespace_ai_settings,
+          minimum_access_level_execute: ::Gitlab::Access::GUEST,
+          minimum_access_level_manage: ::Gitlab::Access::MAINTAINER,
+          minimum_access_level_enable_on_projects: ::Gitlab::Access::OWNER)
+      end
+
+      it 'returns the expected data' do
+        is_expected.to include(
+          ai_settings_minimum_access_level_execute: group.ai_minimum_access_level_execute,
+          ai_settings_minimum_access_level_manage: group.ai_minimum_access_level_manage,
+          ai_settings_minimum_access_level_enable_on_projects: group.ai_minimum_access_level_enable_on_projects
+        )
+      end
+    end
+
+    context 'with a group that is not a root namespace' do
+      before do
+        allow(group).to receive(:root?).and_return(false)
+        group.ai_settings = build(:namespace_ai_settings, duo_workflow_mcp_enabled: false)
+      end
+
+      it 'returns the expected data' do
+        is_expected.to include(
+          {
+            duo_workflow_available: "false",
+            duo_workflow_mcp_enabled: "false"
+          }
+        )
+      end
+    end
+
+    describe 'show_foundational_agents_availability' do
+      context 'with duo_foundational_agents_availability feature flag is disabled' do
+        before do
+          stub_feature_flags(duo_foundational_agents_availability: false)
+        end
+
+        it 'is false' do
+          is_expected.to include({ show_foundational_agents_availability: "false" })
+        end
+      end
+
+      context 'when group is not root' do
+        before do
+          allow(group).to receive(:root?).and_return(false)
+        end
+
+        it 'is false' do
+          is_expected.to include({ show_foundational_agents_availability: "false" })
+        end
+      end
+
+      context 'when group is not saas' do
+        before do
+          stub_saas_features(gitlab_com_subscriptions: false)
+        end
+
+        it 'is false' do
+          is_expected.to include({ show_foundational_agents_availability: "false" })
+        end
+      end
+    end
+
+    context 'with GitLab.com' do
+      before do
+        stub_saas_features(gitlab_com_subscriptions: false)
+      end
+
+      it 'return is_saas as true' do
+        is_expected.to include(is_saas: 'false')
+      end
+    end
+  end
+
+  describe 'group_amazon_q_settings_view_model_data' do
+    subject(:group_amazon_q_settings_view_model_data) { helper.group_amazon_q_settings_view_model_data }
+
+    before do
+      group.amazon_q_integration = build(:amazon_q_integration, instance: false, auto_review_enabled: true)
+    end
+
+    it 'returns the expected data' do
+      is_expected.to eq(
+        {
+          group_id: group.id.to_s,
+          init_availability: group.namespace_settings.duo_availability.to_s,
+          init_auto_review_enabled: true,
+          duo_availability_cascading_settings: { locked_by_application_setting: false, locked_by_ancestor: false },
+          are_duo_settings_locked: group.namespace_settings.duo_features_enabled_locked?
+        }
+      )
+    end
+  end
+
+  describe 'group_amazon_q_settings_view_model_json' do
+    subject(:group_amazon_q_settings_view_model_json) { helper.group_amazon_q_settings_view_model_json }
+
+    it 'returns the expected data' do
+      is_expected.to eq(
+        {
+          groupId: "7",
+          initAvailability: "default_on",
+          initAutoReviewEnabled: false,
+          areDuoSettingsLocked: false,
+          duoAvailabilityCascadingSettings: { lockedByApplicationSetting: false, lockedByAncestor: false }
+        }.to_json
+      )
+    end
+  end
+
+  describe 'show_group_ai_settings_general?' do
+    let(:duo_settings_available?) { true }
+
+    # rubocop:disable RSpec/FactoryBot/AvoidCreate -- Need persisted objects
+    let(:root_ancestor) { create(:group) }
+    let(:group) { create(:group, parent: root_ancestor) }
+    # rubocop:enable RSpec/FactoryBot/AvoidCreate
+
+    before do
+      allow(GitlabSubscriptions::Duo)
+        .to receive(:duo_settings_available?)
+        .with(root_ancestor)
+        .and_return(duo_settings_available?)
+    end
+
+    it { expect(helper).to be_show_group_ai_settings_general }
+
+    context 'when group has no trial or add-on' do
+      let(:duo_settings_available?) { false }
+
+      it { expect(helper).not_to be_show_group_ai_settings_general }
+    end
+  end
+
+  describe 'show_group_ai_settings_page?' do
+    using RSpec::Parameterized::TableSyntax
+    subject { helper.show_group_ai_settings_page? }
+
+    where(:licensed_ai_features_available, :show_gitlab_duo_settings_app, :expected_result) do
+      false | false | false
+      false | true  | false
+      true  | false | false
+      true  | true  | true
+    end
+
+    with_them do
+      before do
+        allow(group).to receive(:licensed_ai_features_available?).and_return(licensed_ai_features_available)
+        allow(helper).to receive(:show_gitlab_duo_settings_app?).with(group).and_return(show_gitlab_duo_settings_app)
+      end
+
+      it 'returns the expected result' do
+        expect(helper.show_group_ai_settings_page?).to eq(expected_result)
+      end
+    end
+  end
+
+  describe 'show_early_access_program_banner?' do
+    using RSpec::Parameterized::TableSyntax
+    subject { helper.show_early_access_program_banner? }
+
+    where(:feature_enabled, :participant, :experiment_features_enabled, :expected_result) do
+      true  | false | true  | true
+      true  | false | false | false
+      true  | true  | true  | false
+      true  | true  | false | false
+      false | false | true  | false
+      false | false | false | false
+      false | true  | true  | false
+      false | true  | false | false
+    end
+
+    with_them do
+      before do
+        stub_feature_flags(early_access_program_toggle: feature_enabled)
+        current_user.user_preference.update!(early_access_program_participant: participant)
+        allow(group).to receive(:experiment_features_enabled).and_return(experiment_features_enabled)
+      end
+
+      it 'returns the expected result' do
+        expect(helper.show_early_access_program_banner?).to eq(expected_result)
+      end
+    end
+  end
+
+  describe '#show_virtual_registries_setting?' do
+    using RSpec::Parameterized::TableSyntax
+
+    let(:policy_subject) { instance_double(::VirtualRegistries::Policies::Group) }
+
+    where(:maven_virtual_registry, :licensed_feature, :can_admin, :expected_result) do
+      true  | true  | true  | true
+      false | true  | true  | false
+      true  | false | true  | false
+      true  | true  | false | false
+      false | false | false | false
+    end
+
+    with_them do
+      before do
+        stub_feature_flags(maven_virtual_registry: maven_virtual_registry)
+        stub_licensed_features(packages_virtual_registry: licensed_feature)
+        allow(group).to receive(:virtual_registry_policy_subject).and_return(policy_subject)
+        allow(Ability).to receive(:allowed?).with(current_user, :admin_virtual_registry,
+          policy_subject).and_return(can_admin)
+      end
+
+      it 'returns the expected result' do
+        expect(helper.show_virtual_registries_setting?(group)).to eq(expected_result)
+      end
+    end
+  end
+end

@@ -1,0 +1,6 @@
+mutation deleteAiCatalogThirdPartyFlow($id: AiCatalogItemID!, $forceHardDelete: Boolean = false) {
+  aiCatalogThirdPartyFlowDelete(input: { id: $id, forceHardDelete: $forceHardDelete }) {
+    errors
+    success
+  }
+}

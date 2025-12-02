@@ -1,0 +1,17 @@
+query getVirtualRegistryUpstreams($id: VirtualRegistriesPackagesMavenRegistryID!) {
+  virtualRegistriesPackagesMavenRegistry(id: $id) {
+    id
+    upstreams {
+      id
+      cacheValidityHours
+      metadataCacheValidityHours
+      name
+      description
+      url
+      registryUpstreams {
+        id
+        position
+      }
+    }
+  }
+}
